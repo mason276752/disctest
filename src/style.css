@@ -173,14 +173,23 @@ small { font-weight: 500; color: var(--muted); }
 .dname small { font-size: 14px; }
 .detail .tagline { margin: 0 0 8px; font-size: 16px; }
 .detail .desc { margin: 0 0 16px; color: var(--muted); }
+/* 完整版報告還沒解鎖時，說明是最後一段 */
+.detail .desc:last-child { margin-bottom: 0; }
+/* 解鎖後捲到這裡，上面留一點空 */
+.detail { scroll-margin-top: 16px; }
 .detail h3 { margin: 0 0 6px; font-size: 15px; }
 
-/* ---------- 把結果送給作者（選填，建置時有設定 VITE_REPORT_API 才會出現） ---------- */
+/* ---------- 🔒 完整版報告（建置時有設定 VITE_REPORT_API 才會出現） ---------- */
 .report { position: relative; margin-top: 16px; padding: 20px 22px; }
 @media (max-width: 520px) { .report { padding: 18px 16px; } }
+.report.compact { padding: 12px 18px; }
 .report h2 { margin: 0 0 6px; font-size: 17px; }
+.report-lead { margin: 0; }
+.report-items { margin: 4px 0 12px; padding-left: 1.2em; }
+.report-items li + li { margin-top: 2px; }
 .report-text { margin: 0; max-width: 42em; color: var(--muted); font-size: 14px; }
-.again { margin-left: 8px; font-size: 14px; }
+.report-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 15px; }
+.again { font-size: 14px; }
 .report-form { display: grid; gap: 14px; margin-top: 16px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 16px; }
 .field { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
@@ -220,6 +229,8 @@ small { font-weight: 500; color: var(--muted); }
 .type.mine { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .type summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
 .type summary::-webkit-details-marker { display: none; }
+/* 還沒解鎖：只有摘要那一行，不能點開 */
+.tsum { display: grid; gap: 2px; }
 .tname { font-size: 17px; font-weight: 700; }
 .tname small { font-size: 13px; }
 .ttag { color: var(--muted); font-size: 14px; }

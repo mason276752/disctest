@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { questions } from './data/questions.js'
 import { ANIMAL } from './data/animals.js'
 import { ANIMALS, classify, tally } from './score.js'
-import { buildResult, enabled as reportEnabled } from './report.js'
+import { buildResult, isUnlocked, loadSent, enabled as reportEnabled } from './report.js'
 import ReportForm from './components/ReportForm.vue'
 
 const N = questions.length
@@ -130,8 +130,38 @@ const details = computed(() => {
   return list
 })
 const top = computed(() => Math.max(...ANIMALS.map((a) => scores.value[a])))
-// 選填送給作者的結果（VITE_REPORT_API 有設定才用得到）。
+
+// ---------- 完整版報告（VITE_REPORT_API 有設定才有這一關） ----------
+// 基礎報告：代表動物、四種動物的分數、代表動物的說明。完整版再加上強項、要注意、怎麼相處，和下面五種動物的完整說明。
+// 自己的結果要這一份答案送出成功過才解鎖；別人分享的只看得到基礎報告。沒開送出功能時一律是完整版。
 const reportResult = computed(() => buildResult(scores.value, verdict.value))
+const sentCode = ref(loadSent())
+const unlocked = computed(() =>
+  isUnlocked({ enabled: reportEnabled, shared: viewingShared.value, sent: sentCode.value, code: toCode(answers.value) }),
+)
+const fullItems = computed(() => [
+  '你的強項',
+  '要注意的地方',
+  `和${details.value.map((a) => ANIMAL[a].name).join('、')}相處的方法`,
+  '五種動物的完整說明',
+])
+
+// 送出成功：馬上解鎖，捲到剛出現的內容（第一個代表動物的說明）。
+const gridEl = ref(null)
+function onSent(code) {
+  const was = unlocked.value
+  sentCode.value = code
+  if (was) return
+  nextTick(() => {
+    const el = gridEl.value?.querySelector('.detail')
+    if (!el) return
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+    // 鍵盤和螢幕閱讀器的焦點也跟過去（送出按鈕已經不見了）。
+    el.setAttribute('tabindex', '-1')
+    el.focus({ preventScroll: true })
+  })
+}
 const ranked = computed(() => [...ANIMALS].sort((x, y) => scores.value[y] - scores.value[x]))
 
 const names = (list) => list.map((a) => ANIMAL[a].name).join('和')
@@ -232,7 +262,7 @@ function retake() {
           <button class="btn big" @click="start({ fresh: true })">從頭開始</button>
         </template>
       </div>
-      <p class="note">憑第一直覺選就好，兩句都像或都不像時，選「比較」像的那一句。<template v-if="reportEnabled">答案在你的瀏覽器裡計算，不用填資料就能看結果；暱稱和 Email 只有在你到結果頁自己選擇送出時，才會連同結果一起送出。</template><template v-else>不用填任何個人資料，答案只在你的瀏覽器裡計算，不會上傳。</template></p>
+      <p class="note">憑第一直覺選就好，兩句都像或都不像時，選「比較」像的那一句。<template v-if="reportEnabled">答案在你的瀏覽器裡計算，不用填資料就能看基礎報告；想看完整版報告，再到結果頁填暱稱和 Email 送出。</template><template v-else>不用填任何個人資料，答案只在你的瀏覽器裡計算，不會上傳。</template></p>
     </main>
 
     <!-- ---------- 作答 ---------- -->
@@ -287,7 +317,7 @@ function retake() {
         </div>
       </section>
 
-      <section class="grid">
+      <section ref="gridEl" class="grid">
         <div class="panel block">
           <h2>四種動物的分數</h2>
           <ul class="bars">
@@ -304,16 +334,28 @@ function retake() {
           <h2 class="dname"><span aria-hidden="true">{{ ANIMAL[a].emoji }}</span> {{ ANIMAL[a].name }} <small>{{ ANIMAL[a].kind }}</small></h2>
           <p class="tagline">{{ ANIMAL[a].tagline }}</p>
           <p class="desc">{{ ANIMAL[a].text }}</p>
-          <h3>強項</h3>
-          <ul class="list"><li v-for="t in ANIMAL[a].strengths" :key="t">{{ t }}</li></ul>
-          <h3>要注意</h3>
-          <ul class="list"><li v-for="t in ANIMAL[a].watch" :key="t">{{ t }}</li></ul>
-          <h3>和{{ ANIMAL[a].name }}相處</h3>
-          <ul class="list"><li v-for="t in ANIMAL[a].along" :key="t">{{ t }}</li></ul>
+          <template v-if="unlocked">
+            <h3>強項</h3>
+            <ul class="list"><li v-for="t in ANIMAL[a].strengths" :key="t">{{ t }}</li></ul>
+            <h3>要注意</h3>
+            <ul class="list"><li v-for="t in ANIMAL[a].watch" :key="t">{{ t }}</li></ul>
+            <h3>和{{ ANIMAL[a].name }}相處</h3>
+            <ul class="list"><li v-for="t in ANIMAL[a].along" :key="t">{{ t }}</li></ul>
+          </template>
         </div>
       </section>
 
-      <ReportForm v-if="reportEnabled && !viewingShared" :code="toCode(answers)" :result="reportResult" />
+      <ReportForm
+        v-if="reportEnabled && !viewingShared"
+        :code="toCode(answers)"
+        :result="reportResult"
+        :items="fullItems"
+        :unlocked="unlocked"
+        @sent="onSent"
+      />
+      <section v-else-if="reportEnabled" class="report panel compact">
+        <p class="report-line">🔒 完整版報告只有做測驗的本人看得到。<button class="link" @click="home()">我也來測 →</button></p>
+      </section>
 
       <div class="actions">
         <button v-if="!viewingShared" class="btn primary" @click="share()">分享結果</button>
@@ -325,15 +367,24 @@ function retake() {
         <h2>五種動物</h2>
         <p class="lead">每個人身上都有這幾種特質，只是比例不同。知道身邊的人是哪一種，也比較知道怎麼和他相處。</p>
         <div class="types">
-          <details v-for="a in [...ANIMALS, 'chameleon']" :key="a" class="type panel" :class="{ mine: heroes.includes(a) }">
-            <summary>
-              <span class="tname"><span aria-hidden="true">{{ ANIMAL[a].emoji }}</span> {{ ANIMAL[a].name }} <small>{{ ANIMAL[a].kind }}</small></span>
-              <span class="ttag">{{ ANIMAL[a].tagline }}</span>
-            </summary>
-            <p>{{ ANIMAL[a].text }}</p>
-            <p><strong>強項：</strong>{{ ANIMAL[a].strengths.join('、') }}</p>
-            <p><strong>和他相處：</strong>{{ ANIMAL[a].along.join('；') }}</p>
-          </details>
+          <template v-for="a in [...ANIMALS, 'chameleon']" :key="a">
+            <details v-if="unlocked" class="type panel" :class="{ mine: heroes.includes(a) }">
+              <summary>
+                <span class="tname"><span aria-hidden="true">{{ ANIMAL[a].emoji }}</span> {{ ANIMAL[a].name }} <small>{{ ANIMAL[a].kind }}</small></span>
+                <span class="ttag">{{ ANIMAL[a].tagline }}</span>
+              </summary>
+              <p>{{ ANIMAL[a].text }}</p>
+              <p><strong>強項：</strong>{{ ANIMAL[a].strengths.join('、') }}</p>
+              <p><strong>和他相處：</strong>{{ ANIMAL[a].along.join('；') }}</p>
+            </details>
+            <!-- 還沒解鎖：只有一行摘要，不能點開 -->
+            <div v-else class="type panel" :class="{ mine: heroes.includes(a) }">
+              <div class="tsum">
+                <span class="tname"><span aria-hidden="true">{{ ANIMAL[a].emoji }}</span> {{ ANIMAL[a].name }} <small>{{ ANIMAL[a].kind }}</small></span>
+                <span class="ttag">{{ ANIMAL[a].tagline }}</span>
+              </div>
+            </div>
+          </template>
         </div>
       </section>
     </main>
