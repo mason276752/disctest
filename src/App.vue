@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { questions } from './data/questions.js'
 import { ANIMAL } from './data/animals.js'
 import { ANIMALS, classify, tally } from './score.js'
+import { buildResult, enabled as reportEnabled } from './report.js'
+import ReportForm from './components/ReportForm.vue'
 
 const N = questions.length
 const STORE = 'disctest:answers'
@@ -128,6 +130,8 @@ const details = computed(() => {
   return list
 })
 const top = computed(() => Math.max(...ANIMALS.map((a) => scores.value[a])))
+// 選填送給作者的結果（VITE_REPORT_API 有設定才用得到）。
+const reportResult = computed(() => buildResult(scores.value, verdict.value))
 const ranked = computed(() => [...ANIMALS].sort((x, y) => scores.value[y] - scores.value[x]))
 
 const names = (list) => list.map((a) => ANIMAL[a].name).join('和')
@@ -228,7 +232,7 @@ function retake() {
           <button class="btn big" @click="start({ fresh: true })">從頭開始</button>
         </template>
       </div>
-      <p class="note">憑第一直覺選就好，兩句都像或都不像時，選「比較」像的那一句。不用填任何個人資料，答案只在你的瀏覽器裡計算，不會上傳。</p>
+      <p class="note">憑第一直覺選就好，兩句都像或都不像時，選「比較」像的那一句。<template v-if="reportEnabled">答案在你的瀏覽器裡計算，不用填資料就能看結果；暱稱和 Email 只有在你到結果頁自己選擇送出時，才會連同結果一起送出。</template><template v-else>不用填任何個人資料，答案只在你的瀏覽器裡計算，不會上傳。</template></p>
     </main>
 
     <!-- ---------- 作答 ---------- -->
@@ -308,6 +312,8 @@ function retake() {
           <ul class="list"><li v-for="t in ANIMAL[a].along" :key="t">{{ t }}</li></ul>
         </div>
       </section>
+
+      <ReportForm v-if="reportEnabled && !viewingShared" :code="toCode(answers)" :result="reportResult" />
 
       <div class="actions">
         <button v-if="!viewingShared" class="btn primary" @click="share()">分享結果</button>
