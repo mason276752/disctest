@@ -137,11 +137,10 @@ const reason = computed(() => {
   const first = main.length > 1
     ? `${names(main)}同為 ${top.value} 分最高，兩種特質一樣明顯。`
     : `${ANIMAL[main[0]].name} ${top.value} 分最高。`
-  if (why === 'fives') {
-    const fives = ANIMALS.filter((a) => scores.value[a] === 5)
-    return `${first}${fives.map((a) => ANIMAL[a].name).join('、')}剛好 5 分（平均值），四種分數很平均，所以也有變色龍的特質。`
+  if (why === 'close') {
+    const low = Math.min(...ANIMALS.map((a) => scores.value[a]))
+    return `${first}四種分數都在 ${low} 到 ${top.value} 分之間，很平均，所以也有變色龍的特質。`
   }
-  if (why === 'close') return `${first}另外兩種都是 4 分，四種分數很接近，所以也有變色龍的特質。`
   return first
 })
 

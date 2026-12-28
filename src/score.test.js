@@ -68,17 +68,16 @@ describe('判定', () => {
     expect(classify(s(5, 5, 5, 5))).toEqual({ main: [], chameleon: true, reason: 'flat' })
   })
 
-  it('兩種以上剛好 5 分：也有變色龍的特質', () => {
-    expect(classify(s(6, 5, 5, 4))).toEqual({ main: ['tiger'], chameleon: true, reason: 'fives' })
-  })
-
-  it('兩種 4 分、最高 6 分：也有變色龍的特質', () => {
+  it('最高和最低只差 2 分以內：也有變色龍的特質', () => {
+    expect(classify(s(6, 5, 5, 4))).toEqual({ main: ['tiger'], chameleon: true, reason: 'close' })
     expect(classify(s(4, 6, 6, 4))).toEqual({ main: ['peacock', 'koala'], chameleon: true, reason: 'close' })
   })
 
-  it('其他：沒有變色龍', () => {
+  it('差 3 分以上：沒有變色龍，就算有兩種剛好 5 分', () => {
     expect(classify(s(6, 6, 5, 3)).chameleon).toBe(false)
     expect(classify(s(7, 5, 4, 4)).chameleon).toBe(false)
+    expect(classify(s(7, 5, 5, 3)).chameleon).toBe(false)
+    expect(classify(s(10, 5, 5, 0)).chameleon).toBe(false)
   })
 })
 
@@ -88,11 +87,14 @@ describe('和舊版比對：20 分所有可能的分法', () => {
     for (let p = 0; t + p <= 20; p++)
       for (let k = 0; t + p + k <= 20; k++) all.push(s(t, p, k, 20 - t - p - k))
 
-  it('變色龍一樣；代表動物在沒同分時一樣，同分時舊版挑的那一種也在裡面', () => {
+  it('變色龍：舊版算的只拿掉差 3 分以上的；代表動物在沒同分時一樣，同分時舊版挑的那一種也在裡面', () => {
     for (const scores of all) {
       const old = legacy(ANIMALS.map((a) => scores[a]))
       const now = classify(scores)
-      expect(now.chameleon).toBe(old.isChameleon)
+      const values = ANIMALS.map((a) => scores[a])
+      const spread = Math.max(...values) - Math.min(...values)
+      expect(now.chameleon).toBe(old.isChameleon && spread <= 2)
+      if (now.chameleon) expect(old.isChameleon).toBe(true)
       if (old.animal === null) expect(now.main).toEqual([])
       else if (now.main.length === 1) expect(now.main).toEqual([old.animal])
       else expect(now.main).toContain(old.animal)
